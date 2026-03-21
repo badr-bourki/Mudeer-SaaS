@@ -1,153 +1,152 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useAuthStore } from '@/stores/authStore'
+import { useT, switchLang } from '@/i18n'
+import { ROUTES } from '@/router'
+import { parseSupabaseError, getBilingualMessage } from '@/lib/errors'
+import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
-import { supabase } from '@/lib/supabase'
-import { ERRORS } from '@/lib/errors'
-import { useAuthStore } from '@/stores/authStore'
+import { Eye, EyeOff, Gift } from 'lucide-react'
 
 const loginSchema = z.object({
-  email: z.string().email(ERRORS.email.ar),
-  password: z.string().min(8, ERRORS.passwordMin.ar),
+  email: z.string().email(),
+  password: z.string().min(1, 'Required'),
+  remember: z.boolean().optional(),
 })
 
-type LoginForm = z.infer<typeof loginSchema>
+type LoginFormInputs = z.infer<typeof loginSchema>
 
-export function LoginPage() {
-  const navigate = useNavigate()
-  const { setSession } = useAuthStore()
-  const [serverError, setServerError] = useState('')
+export default function LoginPage() {
+  const { t, i18n } = useT()
+  const lang = i18n.language as 'ar' | 'fr'
+  const { login } = useAuthStore()
+  
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
+    formState: { errors },
+  } = useForm<LoginFormInputs>({
+    resolver: zodResolver(loginSchema),
+  })
 
-  const onSubmit = async (data: LoginForm) => {
-    setServerError('')
-    const { data: authData, error } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    })
-    if (error) {
-      setServerError(ERRORS.loginFailed.ar + ' / ' + ERRORS.loginFailed.fr)
-      return
+  const onSubmit = async (data: LoginFormInputs) => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      await login(data.email, data.password)
+      // ProtectedRoute will redirect to /dashboard or /onboarding automatically
+    } catch (err) {
+      setError(getBilingualMessage(parseSupabaseError(err), lang))
+    } finally {
+      setIsLoading(false)
     }
-    setSession(authData.session)
-    navigate('/dashboard')
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'var(--bg)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
-    >
-      <div style={{ width: '100%', maxWidth: '440px' }}>
-        {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '14px',
-              background: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 16px',
-            }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-              <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-            </svg>
-          </div>
-          <h1
-            style={{
-              fontFamily: 'var(--font-heading)',
-              fontSize: '28px',
-              fontWeight: 800,
-              color: 'var(--ink)',
-            }}
-          >
-            مرحباً بك في مدير
+    <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4 relative">
+      <button
+        onClick={() => switchLang(lang === 'ar' ? 'fr' : 'ar')}
+        className="absolute top-6 right-6 sm:top-8 sm:right-8 px-3 py-1.5 rounded-full text-xs font-bold bg-surface border border-border hover:bg-border transition-colors uppercase"
+      >
+        {lang === 'ar' ? 'FR' : 'عربي'}
+      </button>
+
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8 animate-fade-in">
+          <h1 className="text-4xl font-heading font-extrabold text-ink tracking-tight mb-2">
+            مدير<span className="text-accent">.</span>
           </h1>
-          <p style={{ color: 'var(--muted)', marginTop: '6px' }}>
-            Bienvenue sur Mudeer
-          </p>
+          <p className="text-muted">{t('app.tagline')}</p>
         </div>
 
-        {/* Form card */}
-        <div className="surface-lg" style={{ padding: '32px' }}>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <Input
-                label="البريد الإلكتروني"
-                labelFr="Adresse e-mail"
-                type="email"
-                autoComplete="email"
-                placeholder="exemple@domaine.ma"
-                error={errors.email?.message}
-                {...register('email')}
-              />
+        <div className="bg-success/10 text-success border border-success/20 rounded-md p-3 flex items-center justify-center gap-2 mb-6 font-medium text-sm animate-fade-in">
+          <Gift className="w-4 h-4" />
+          <span>{lang === 'ar' ? 'شهران مجانيان — بدون بطاقة بنكية' : '2 mois gratuits — Aucune carte requise'}</span>
+        </div>
 
+        <Card className="animate-fade-in" style={{ animationDelay: '50ms' }}>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            {error && (
+              <div className="bg-danger/10 text-danger text-[13px] font-medium p-3 rounded-md">
+                {error}
+              </div>
+            )}
+
+            <Input
+              label={t('auth.email')}
+              type="email"
+              dir="ltr"
+              className="text-left"
+              {...register('email')}
+              error={errors.email?.message ? t('errors.email') : undefined}
+            />
+
+            <div className="relative">
               <Input
-                label="كلمة المرور"
-                labelFr="Mot de passe"
-                type="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                error={errors.password?.message}
+                label={t('auth.password')}
+                type={showPassword ? 'text' : 'password'}
+                dir="ltr"
+                className="text-left"
                 {...register('password')}
+                error={errors.password?.message ? t('errors.required') : undefined}
               />
-
-              {serverError && (
-                <div
-                  style={{
-                    padding: '12px 14px',
-                    background: '#FEE2E2',
-                    borderRadius: '8px',
-                    color: 'var(--danger)',
-                    fontSize: '14px',
-                  }}
-                >
-                  {serverError}
-                </div>
-              )}
-
-              <Button type="submit" isLoading={isSubmitting} style={{ width: '100%' }}>
-                تسجيل الدخول — Se connecter
-              </Button>
+              <button
+                type="button"
+                className="absolute left-3 top-[34px] p-1 text-muted hover:text-ink transition-colors"
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex={-1}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
-          </form>
-        </div>
 
-        {/* Footer link */}
-        <p
-          style={{
-            textAlign: 'center',
-            marginTop: '20px',
-            color: 'var(--muted)',
-            fontSize: '14px',
-          }}
-        >
-          ليس لديك حساب؟{' '}
-          <Link
-            to="/register"
-            style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}
-          >
-            إنشاء حساب جديد — S'inscrire
-          </Link>
-        </p>
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="rounded border-border text-accent focus:ring-accent"
+                  {...register('remember')}
+                />
+                <span className="text-sm text-ink font-medium">
+                  {lang === 'ar' ? 'تذكرني' : 'Se souvenir de moi'}
+                </span>
+              </label>
+
+              <Link
+                to={ROUTES.forgotPassword}
+                className="text-sm font-medium text-accent hover:text-accent-hover transition-colors"
+              >
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full py-2.5 text-base"
+              isLoading={isLoading}
+            >
+              {t('auth.loginBtn')}
+            </Button>
+          </form>
+
+          <div className="mt-6 text-center text-sm text-muted">
+            {t('auth.noAccount')}{' '}
+            <Link
+              to={ROUTES.register}
+              className="font-medium text-accent hover:text-accent-hover transition-colors"
+            >
+              {t('auth.createAccount')}
+            </Link>
+          </div>
+        </Card>
       </div>
     </div>
   )

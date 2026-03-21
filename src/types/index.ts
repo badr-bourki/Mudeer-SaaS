@@ -10,6 +10,8 @@ export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'late' | 'cancelled'
 
 export type ClientStatus = 'active' | 'inactive' | 'prospect'
 
+export type TVARate = 0 | 7 | 10 | 14 | 20
+
 export type Lang = 'ar' | 'fr'
 
 /** Bilingual error message — always carry both languages. */

@@ -19,6 +19,28 @@ export function formatCurrency(n: number): string {
   )
 }
 
+// ── Invoice Totals ────────────────────────────────────────────
+
+export function computeInvoiceTotals(items: { qty: number; price: number; tva: number }[]) {
+  const subtotal = items.reduce((acc, item) => acc + item.qty * item.price, 0)
+  
+  const tva_breakdown = items.reduce((acc: {rate: number, amount: number}[], item) => {
+    const amount = item.qty * item.price * (item.tva / 100)
+    const existing = acc.find(x => x.rate === item.tva)
+    if (existing) {
+      existing.amount += amount
+    } else if (item.tva > 0) {
+      acc.push({ rate: item.tva, amount })
+    }
+    return acc
+  }, []).sort((a, b) => a.rate - b.rate)
+  
+  const total_tva = tva_breakdown.reduce((acc, item) => acc + item.amount, 0)
+  const total = subtotal + total_tva
+  
+  return { subtotal, tva_breakdown, total_tva, total }
+}
+
 // ── Date ──────────────────────────────────────────────────────
 
 const ARABIC_MONTHS = [

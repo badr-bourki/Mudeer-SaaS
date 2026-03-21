@@ -1,0 +1,25 @@
+src/pages/dashboard/DashboardPage.tsx(29,58): error TS2304: Cannot find name 'useQuery'.
+src/pages/dashboard/DashboardPage.tsx(45,58): error TS2304: Cannot find name 'useQuery'.
+src/pages/dashboard/DashboardPage.tsx(65,48): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(68,60): error TS7006: Parameter 'sum' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(68,65): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(70,48): error TS7006: Parameter 'exp' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(71,66): error TS7006: Parameter 'sum' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(71,71): error TS7006: Parameter 'exp' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(76,13): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(77,14): error TS7006: Parameter 'sum' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(77,19): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(80,21): error TS2304: Cannot find name 'useMemo'.
+src/pages/dashboard/DashboardPage.tsx(92,22): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(99,22): error TS7006: Parameter 'exp' implicitly has an 'any' type.
+src/pages/dashboard/DashboardPage.tsx(213,42): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+src/pages/invoices/InvoicesPage.tsx(36,20): error TS2367: This comparison appears to be unintentional because the types 'InvoiceStatus' and '"overdue"' have no overlap.
+src/pages/invoices/NewInvoicePage.tsx(60,37): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+src/pages/invoices/NewInvoicePage.tsx(128,66): error TS2322: Type '{ product_id: string | null; description: string; desc_fr: string | undefined; quantity: number; unit_price: number; tva_rate: any; total: number; sort_order: number; }[]' is not assignable to type 'Omit<InvoiceItem, "id" | "invoice_id">[]'.
+  Type '{ product_id: string | null; description: string; desc_fr: string | undefined; quantity: number; unit_price: number; tva_rate: any; total: number; sort_order: number; }' is not assignable to type 'Omit<InvoiceItem, "id" | "invoice_id">'.
+    Types of property 'product_id' are incompatible.
+      Type 'string | null' is not assignable to type 'string | undefined'.
+        Type 'null' is not assignable to type 'string | undefined'.
+src/pages/quotes/QuotesPage.tsx(4,17): error TS2305: Module '"@/components/ui/Badge"' has no exported member 'quoteStatusBadge'.
+src/pages/quotes/QuotesPage.tsx(6,15): error TS2305: Module '"@/types"' has no exported member 'Quote'.
+src/pages/settings/UserProfilePage.tsx(129,47): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<"ar" | "fr">'.

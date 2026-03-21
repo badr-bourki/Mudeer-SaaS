@@ -1,165 +1,162 @@
-import { useState } from 'react'
-import { AppShell } from '@/components/layout/AppShell'
+import React from 'react'
+import { Plus, Search, Edit2, Trash2, PackageSearch } from 'lucide-react'
+import { useAuthStore } from '@/stores/authStore'
+import { useT } from '@/i18n'
+import { formatCurrency } from '@/lib/formatters'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Input'
-import { Modal } from '@/components/ui/Modal'
+import { Table } from '@/components/ui/Table'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { useUIStore } from '@/stores/uiStore'
-import { formatMAD } from '@/lib/utils'
+import { ProductForm } from '@/components/forms/ProductForm'
+import { useProductsStore, useProducts, useDeleteProduct } from '@/store/productsStore'
 import type { Product } from '@/types'
 
-const MOCK_PRODUCTS: Product[] = [
-  {
-    id: '1',
-    company_id: 'c1',
-    name: 'تطوير تطبيق ويب',
-    name_ar: 'تطوير تطبيق ويب',
-    type: 'service',
-    unit_price: 5000,
-    tva_rate: 20,
-    unit: 'jour',
-    is_active: true,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    company_id: 'c1',
-    name: 'استشارات تقنية',
-    type: 'service',
-    unit_price: 1200,
-    tva_rate: 20,
-    unit: 'heure',
-    is_active: true,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    company_id: 'c1',
-    name: 'تصميم شعار احترافي',
-    type: 'service',
-    unit_price: 2500,
-    tva_rate: 20,
-    unit: 'unité',
-    is_active: false,
-    created_at: new Date().toISOString(),
-  },
-]
+export default function ProductsPage() {
+  const { t, i18n } = useT()
+  const lang = i18n.language as 'ar' | 'fr'
+  const { company } = useAuthStore()
+  
+  const { 
+    searchQuery, setSearchQuery, 
+    typeFilter, setTypeFilter, 
+    openDrawer 
+  } = useProductsStore()
 
-export function ProductsPage() {
-  const { addToast } = useUIStore()
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS)
-  const [showAdd, setShowAdd] = useState(false)
-  const [name, setName] = useState('')
-  const [type, setType] = useState<'product' | 'service'>('service')
-  const [price, setPrice] = useState('')
-  const [tva, setTva] = useState('20')
-  const [unit, setUnit] = useState('')
+  const { data: products = [], isLoading } = useProducts(company?.id, searchQuery)
+  const deleteProduct = useDeleteProduct()
 
-  const handleAdd = () => {
-    if (!name || !price) {
-      addToast('يرجى ملء الحقول الإلزامية', 'error')
-      return
+  // Apply extra client-side filter
+  const filteredProducts = products.filter(p => {
+    if (typeFilter === 'all') return true
+    return p.category === typeFilter
+  })
+
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!company) return
+    const msg = lang === 'ar' ? 'هل أنت متأكد من الحذف؟' : 'Êtes-vous sûr de vouloir supprimer ?'
+    if (confirm(msg)) {
+      await deleteProduct.mutateAsync({ id, companyId: company.id })
     }
-    const p: Product = {
-      id: crypto.randomUUID(),
-      company_id: 'c1',
-      name,
-      type,
-      unit_price: Number(price),
-      tva_rate: Number(tva) as Product['tva_rate'],
-      unit: unit || undefined,
-      is_active: true,
-      created_at: new Date().toISOString(),
-    }
-    setProducts((prev) => [p, ...prev])
-    addToast('تم إضافة المنتج / الخدمة — Produit ajouté', 'success')
-    setShowAdd(false)
-    setName(''); setPrice(''); setUnit('')
   }
 
+  const columns = [
+    {
+      header: lang === 'ar' ? 'الاسم' : 'Nom',
+      accessor: (row: Product) => (
+        <div>
+          <p className="font-bold text-ink">{row.name}</p>
+          {row.name_fr && <p className="text-xs text-muted">{row.name_fr}</p>}
+        </div>
+      )
+    },
+    {
+      header: lang === 'ar' ? 'النوع' : 'Type',
+      accessor: (row: Product) => (
+        <Badge variant={row.category === 'product' ? 'blue' : 'yellow'}>
+          {row.category === 'product' 
+            ? (lang === 'ar' ? 'منتج' : 'Produit')
+            : (lang === 'ar' ? 'خدمة' : 'Service')}
+        </Badge>
+      )
+    },
+    {
+      header: lang === 'ar' ? 'السعر (بدون ضريبة)' : 'Prix (HT)',
+      className: 'text-left ltr',
+      accessor: (row: Product) => (
+        <span className="font-mono">{formatCurrency(row.unit_price)}</span>
+      )
+    },
+    {
+      header: lang === 'ar' ? 'الضريبة' : 'TVA',
+      className: 'text-center',
+      accessor: (row: Product) => (
+        <Badge variant="gray">{row.tva_rate}%</Badge>
+      )
+    },
+    {
+      header: lang === 'ar' ? 'الإجراءات' : 'Actions',
+      className: 'w-[100px] text-center',
+      accessor: (row: Product) => (
+        <div className="flex items-center justify-center gap-2">
+          <button 
+            onClick={(e) => { e.stopPropagation(); openDrawer(row) }}
+            className="p-1.5 text-muted hover:text-accent bg-bg hover:bg-accent-light rounded transition-colors"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={(e) => handleDelete(row.id, e)}
+            className="p-1.5 text-muted hover:text-danger bg-bg hover:bg-danger/10 rounded transition-colors"
+            disabled={deleteProduct.isPending}
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      )
+    }
+  ]
+
   return (
-    <AppShell
-      pageTitle="المنتجات والخدمات"
-      pageTitleFr="Produits & Services"
-      actions={
-        <Button size="sm" onClick={() => setShowAdd(true)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          إضافة منتج / خدمة
-        </Button>
-      }
-    >
-      <div className="surface" style={{ overflow: 'hidden' }}>
-        {products.length === 0 ? (
-          <div className="empty-state">
-            <p style={{ fontSize: '16px', fontWeight: 600 }}>لا توجد منتجات</p>
-          </div>
-        ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>الاسم / Nom</th>
-                <th>النوع / Type</th>
-                <th>الوحدة / Unité</th>
-                <th>السعر / Prix</th>
-                <th>TVA</th>
-                <th>الحالة / Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => (
-                <tr key={p.id}>
-                  <td style={{ fontWeight: 600 }}>{p.name}</td>
-                  <td>
-                    <Badge variant={p.type === 'service' ? 'blue' : 'yellow'}>
-                      {p.type === 'service' ? 'خدمة / Service' : 'منتج / Produit'}
-                    </Badge>
-                  </td>
-                  <td style={{ color: 'var(--muted)' }}>{p.unit ?? '—'}</td>
-                  <td>
-                    <span className="mono" style={{ fontWeight: 600 }}>
-                      {formatMAD(p.unit_price)}
-                    </span>
-                  </td>
-                  <td className="mono">{p.tva_rate}%</td>
-                  <td>
-                    <Badge variant={p.is_active ? 'green' : 'gray'}>
-                      {p.is_active ? 'نشط' : 'غير نشط'}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+    <>
+      <PageHeader 
+        title={t('nav.products')} 
+        action={
+          <Button onClick={() => openDrawer()} className="gap-2">
+            <Plus className="w-5 h-5" />
+            {t('products.addBtn', { defaultValue: 'إضافة جديد' })}
+          </Button>
+        }
+      />
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+          <Input 
+            placeholder={t('misc.search')} 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pr-10" // Space for icon in RTL
+          />
+        </div>
+        <div className="w-48">
+          <Select 
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as any)}
+          >
+            <option value="all">{lang === 'ar' ? 'الكل' : 'Tous'}</option>
+            <option value="product">{lang === 'ar' ? 'المنتجات فقط' : 'Produits'}</option>
+            <option value="service">{lang === 'ar' ? 'الخدمات فقط' : 'Services'}</option>
+          </Select>
+        </div>
       </div>
 
-      <Modal
-        open={showAdd}
-        onClose={() => setShowAdd(false)}
-        title="إضافة منتج / خدمة"
-        titleFr="Ajouter un produit / service"
-        footer={
-          <>
-            <Button onClick={handleAdd}>إضافة — Ajouter</Button>
-            <Button variant="secondary" onClick={() => setShowAdd(false)}>إلغاء</Button>
-          </>
+      <Table 
+        columns={columns} 
+        data={filteredProducts} 
+        isLoading={isLoading}
+        onRowClick={(row) => openDrawer(row)}
+        emptyState={
+          <EmptyState 
+            iconNode={<PackageSearch className="w-16 h-16 opacity-50 mx-auto mb-4" />}
+            title={lang === 'ar' ? 'لا توجد منتجات' : 'Aucun produit'}
+            description={lang === 'ar' 
+              ? 'قم بإضافة وتسجيل منتجاتك وخدماتك لتسريع إنشاء الفواتير'
+              : 'Ajoutez vos produits et services pour facturer plus rapidement'}
+            action={
+              <Button onClick={() => openDrawer()} variant="secondary" className="gap-2">
+                <Plus className="w-4 h-4" />
+                {t('products.addBtn', { defaultValue: 'إضافة جديد' })}
+              </Button>
+            }
+          />
         }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <Input label="الاسم" labelFr="Nom" value={name} onChange={(e) => setName(e.target.value)} placeholder="برمجة نظام إدارة..." />
-          <Select label="النوع" labelFr="Type" value={type} onChange={(e) => setType(e.target.value as 'product' | 'service')}>
-            <option value="service">خدمة / Service</option>
-            <option value="product">منتج / Produit</option>
-          </Select>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-            <Input label="السعر (DH)" labelFr="Prix" type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1000" />
-            <Select label="TVA" value={tva} onChange={(e) => setTva(e.target.value)}>
-              {[0, 7, 10, 14, 20].map((r) => <option key={r} value={r}>{r}%</option>)}
-            </Select>
-            <Input label="الوحدة" labelFr="Unité" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="jour / heure" />
-          </div>
-        </div>
-      </Modal>
-    </AppShell>
+      />
+
+      <ProductForm />
+    </>
   )
 }

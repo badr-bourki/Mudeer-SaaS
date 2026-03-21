@@ -18,7 +18,7 @@ export function AppShell({
   actions,
 }: AppShellProps) {
   const { sidebarCollapsed, toggleSidebar } = useUIStore()
-  const { appUser } = useAuthStore()
+  const { user } = useAuthStore()
 
   return (
     <div style={{ direction: 'rtl' }}>
@@ -92,7 +92,7 @@ export function AppShell({
             flexShrink: 0,
           }}
         >
-          {appUser?.full_name?.charAt(0) ?? '?'}
+          {user?.email?.charAt(0).toUpperCase() ?? '?'}
         </div>
       </header>
 

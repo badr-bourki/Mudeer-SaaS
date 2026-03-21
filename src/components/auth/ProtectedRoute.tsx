@@ -2,7 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
 
 export function ProtectedRoute() {
-  const { session, isLoading } = useAuthStore()
+  const { user, isLoading } = useAuthStore()
 
   if (isLoading) {
     return (
@@ -31,5 +31,5 @@ export function ProtectedRoute() {
     )
   }
 
-  return session ? <Outlet /> : <Navigate to="/login" replace />
+  return user ? <Outlet /> : <Navigate to="/login" replace />
 }

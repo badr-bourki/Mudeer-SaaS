@@ -1,8 +1,9 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { Spinner } from './Spinner'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-export type ButtonSize = 'sm' | 'md' | 'icon'
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon'
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -30,31 +31,17 @@ export function Button({
   const sizeCls = {
     sm: 'btn-sm',
     md: '',
+    lg: 'px-6 py-3 text-base',
     icon: 'btn-icon',
   }[size]
 
   return (
     <button
-      className={cn('btn', variantCls, sizeCls, className)}
+      className={cn('btn whitespace-nowrap', variantCls, sizeCls, className)}
       disabled={disabled || isLoading}
       {...props}
     >
-      {isLoading ? (
-        <svg
-          className="animate-spin"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-        >
-          <path
-            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-            strokeLinecap="round"
-          />
-        </svg>
-      ) : null}
+      {isLoading ? <Spinner size="sm" className="opacity-70" /> : null}
       {children}
     </button>
   )

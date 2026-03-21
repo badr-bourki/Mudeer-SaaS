@@ -1,322 +1,163 @@
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { AppShell } from '@/components/layout/AppShell'
-import { Button } from '@/components/ui/Button'
-import { Input, Textarea } from '@/components/ui/Input'
-import { Modal } from '@/components/ui/Modal'
-import { Badge } from '@/components/ui/Badge'
-import { useUIStore } from '@/stores/uiStore'
+import React from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Plus, Search, Building2, Phone, Mail, FileText, Banknote } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
-import { PLANS } from '@/types'
-import { ERRORS } from '@/lib/errors'
-import { truncate } from '@/lib/utils'
+import { useT } from '@/i18n'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Table } from '@/components/ui/Table'
+import { Card } from '@/components/ui/Card'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Badge } from '@/components/ui/Badge'
+import { ClientForm } from '@/components/forms/ClientForm'
+import { useClientsStore, useClients } from '@/store/clientsStore'
 import type { Client } from '@/types'
+import { ROUTES } from '@/router'
 
-const clientSchema = z.object({
-  name: z.string().min(2, ERRORS.required.ar),
-  name_ar: z.string().optional(),
-  email: z.string().email(ERRORS.email.ar).optional().or(z.literal('')),
-  phone: z
-    .string()
-    .regex(/^(06|07|05|08)\d{8}$/, ERRORS.phone.ar)
-    .optional()
-    .or(z.literal('')),
-  ice: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  notes: z.string().optional(),
-})
-
-type ClientForm = z.infer<typeof clientSchema>
-
-// Mock data — replace with Supabase queries
-const MOCK_CLIENTS: Client[] = [
-  {
-    id: '1',
-    company_id: 'c1',
-    name: 'مؤسسة التقدم',
-    email: 'contact@taqadom.ma',
-    phone: '0661234567',
-    ice: '002000001000000',
-    city: 'الدار البيضاء',
-    status: 'active',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    company_id: 'c1',
-    name: 'شركة الأفق التجارية',
-    email: 'info@ufuq.ma',
-    phone: '0712345678',
-    city: 'الرباط',
-    status: 'active',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    company_id: 'c1',
-    name: 'مجموعة النجاح',
-    email: 'hello@najah.ma',
-    phone: '0521234567',
-    city: 'فاس',
-    status: 'inactive',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
-
-export function ClientsPage() {
+export default function ClientsPage() {
+  const { t, i18n } = useT()
+  const lang = i18n.language as 'ar' | 'fr'
   const { company } = useAuthStore()
-  const { addToast } = useUIStore()
-  const [clients, setClients] = useState<Client[]>(MOCK_CLIENTS)
-  const [search, setSearch] = useState('')
-  const [showAdd, setShowAdd] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null)
+  const navigate = useNavigate()
+  
+  const { searchQuery, setSearchQuery, openModal } = useClientsStore()
+  const { data: clients = [], isLoading } = useClients(company?.id, searchQuery)
 
-  const plan = company?.plan ?? 'trial'
-  const planDetails = PLANS[plan]
-  const atLimit =
-    planDetails.maxClients !== null && clients.length >= planDetails.maxClients
-
-  const filtered = clients.filter(
-    (c) =>
-      c.name.includes(search) ||
-      (c.email ?? '').includes(search) ||
-      (c.city ?? '').includes(search),
-  )
-
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
-    useForm<ClientForm>({ resolver: zodResolver(clientSchema) })
-
-  const onAdd = async (data: ClientForm) => {
-    if (atLimit) {
-      addToast(ERRORS.planLimitClients.ar, 'error')
-      return
+  const columns = [
+    {
+      header: lang === 'ar' ? 'الاسم' : 'Nom',
+      accessor: (row: Client) => (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-accent-light text-accent flex items-center justify-center font-bold text-sm">
+            {row.name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <p className="font-bold text-ink">{row.name}</p>
+            {row.name_fr && <p className="text-xs text-muted">{row.name_fr}</p>}
+          </div>
+        </div>
+      )
+    },
+    {
+      header: 'ICE',
+      className: 'font-mono text-sm text-muted',
+      accessor: (row: Client) => row.ice || '-'
+    },
+    {
+      header: lang === 'ar' ? 'الهاتف' : 'Téléphone',
+      className: 'ltr text-left',
+      accessor: (row: Client) => row.phone || '-'
+    },
+    {
+      header: lang === 'ar' ? 'البريد الإلكتروني' : 'Email',
+      className: 'ltr text-left text-sm text-muted',
+      accessor: (row: Client) => row.email || '-'
+    },
+    {
+      header: lang === 'ar' ? 'الحالة' : 'Statut',
+      className: 'text-center',
+      accessor: (row: Client) => (
+        <Badge status={row.status} />
+      )
     }
-    const newClient: Client = {
-      id: crypto.randomUUID(),
-      company_id: company?.id ?? '',
-      name: data.name,
-      name_ar: data.name_ar,
-      email: data.email || undefined,
-      phone: data.phone || undefined,
-      ice: data.ice || undefined,
-      address: data.address || undefined,
-      city: data.city || undefined,
-      notes: data.notes || undefined,
-      status: 'active',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-    setClients((prev) => [newClient, ...prev])
-    addToast('تم إضافة العميل بنجاح — Client ajouté', 'success')
-    reset()
-    setShowAdd(false)
-  }
-
-  const onDelete = (client: Client) => {
-    setClients((prev) => prev.filter((c) => c.id !== client.id))
-    addToast('تم حذف العميل — Client supprimé', 'success')
-    setDeleteTarget(null)
-  }
+  ]
 
   return (
-    <AppShell
-      pageTitle="العملاء"
-      pageTitleFr="Clients"
-      actions={
-        <Button
-          onClick={() => {
-            if (atLimit) {
-              addToast(ERRORS.planLimitClients.ar, 'warning')
-              return
-            }
-            setShowAdd(true)
-          }}
-          size="sm"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          إضافة عميل
-        </Button>
-      }
-    >
-      {/* Plan limit banner */}
-      {atLimit && (
-        <div
-          style={{
-            padding: '12px 16px',
-            background: '#FEF9C3',
-            border: '1px solid #FDE047',
-            borderRadius: '10px',
-            marginBottom: '20px',
-            color: 'var(--warning)',
-            fontSize: '14px',
-          }}
-        >
-          ⚠️ لقد وصلت إلى الحد الأقصى ({planDetails.maxClients} عميل) في خطة {planDetails.nameAr}.{' '}
-          <a href="/settings" style={{ fontWeight: 700, color: 'var(--accent)' }}>
-            ترقية الخطة — Mettre à niveau
-          </a>
-        </div>
-      )}
+    <>
+      <PageHeader 
+        title={t('nav.clients')} 
+        action={
+          <Button onClick={() => openModal()} className="gap-2">
+            <Plus className="w-5 h-5" />
+            {lang === 'ar' ? 'إضافة عميل' : 'Nouveau client'}
+          </Button>
+        }
+      />
 
-      {/* Search + stats */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '12px',
-          alignItems: 'center',
-          marginBottom: '20px',
-        }}
-      >
-        <input
-          className="form-input"
-          placeholder="بحث عن عميل... / Rechercher..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: '340px' }}
+      <div className="mb-6 max-w-md relative">
+        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+        <Input 
+          placeholder={t('misc.search')} 
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pr-10"
         />
-        <span style={{ color: 'var(--muted)', fontSize: '14px', marginRight: 'auto' }}>
-          {filtered.length} / {planDetails.maxClients ?? '∞'} عميل
-        </span>
       </div>
 
-      {/* Table */}
-      <div className="surface" style={{ overflow: 'hidden' }}>
-        {filtered.length === 0 ? (
-          <div className="empty-state">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            </svg>
-            <p style={{ fontSize: '16px', fontWeight: 600 }}>لا يوجد عملاء</p>
-            <p style={{ fontSize: '14px' }}>Aucun client trouvé</p>
-          </div>
+      <div className="hidden md:block">
+        <Table 
+          columns={columns} 
+          data={clients} 
+          isLoading={isLoading}
+          onRowClick={(row) => navigate(ROUTES.clientDetail(row.id))}
+          emptyState={
+            <EmptyState 
+              iconNode={<Building2 className="w-16 h-16 opacity-50 mx-auto mb-4" />}
+              title={lang === 'ar' ? 'لا يوجد عملاء' : 'Aucun client'}
+              description={lang === 'ar' ? 'أضف أول عميل لإدارة الفواتير' : 'Ajoutez votre premier client'}
+              action={
+                <Button onClick={() => openModal()} variant="secondary" className="gap-2">
+                  <Plus className="w-4 h-4" />
+                  {lang === 'ar' ? 'إضافة عميل' : 'Nouveau client'}
+                </Button>
+              }
+            />
+          }
+        />
+      </div>
+
+      {/* Mobile Grid View */}
+      <div className="grid grid-cols-1 gap-4 md:hidden">
+        {isLoading ? (
+          [...Array(3)].map((_, i) => (
+            <Card key={i} className="animate-pulse-soft">
+              <div className="h-4 bg-gray-200 rounded w-1/3 mb-4" />
+              <div className="h-4 bg-gray-200 rounded w-1/2" />
+            </Card>
+          ))
+        ) : clients.length === 0 ? (
+          <EmptyState 
+            iconNode={<Building2 className="w-12 h-12 opacity-50 mx-auto mb-2" />}
+            title={lang === 'ar' ? 'لا يوجد عملاء' : 'Aucun client'}
+          />
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>الاسم / Nom</th>
-                <th>البريد / E-mail</th>
-                <th>الهاتف / Tél</th>
-                <th>المدينة / Ville</th>
-                <th>الحالة / Statut</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((client) => (
-                <tr key={client.id}>
-                  <td>
-                    <span style={{ fontWeight: 600 }}>{client.name}</span>
-                    {client.ice && (
-                      <p
-                        className="mono"
-                        style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}
-                      >
-                        ICE: {client.ice}
-                      </p>
-                    )}
-                  </td>
-                  <td style={{ color: 'var(--muted)' }}>{client.email ?? '—'}</td>
-                  <td className="mono" style={{ fontSize: '13px' }}>
-                    {client.phone ?? '—'}
-                  </td>
-                  <td>{client.city ?? '—'}</td>
-                  <td>
-                    <Badge variant={client.status === 'active' ? 'green' : 'gray'}>
-                      {client.status === 'active' ? 'نشط / Actif' : 'غير نشط / Inactif'}
-                    </Badge>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteTarget(client)}
-                        title="حذف"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                          <polyline points="3 6 5 6 21 6"/><path d="m19 6-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/>
-                        </svg>
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          clients.map(client => (
+            <Card 
+              key={client.id} 
+              className="p-4 cursor-pointer hover:border-accent transition-colors"
+              onClick={() => navigate(ROUTES.clientDetail(client.id))}
+            >
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-accent-light text-accent flex items-center justify-center font-bold text-sm">
+                    {client.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-ink">{client.name}</h3>
+                    {client.name_fr && <p className="text-xs text-muted">{client.name_fr}</p>}
+                  </div>
+                </div>
+                <Badge status={client.status} />
+              </div>
+              <div className="space-y-2 text-sm text-muted">
+                {client.phone && (
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4" /> <span dir="ltr">{client.phone}</span>
+                  </div>
+                )}
+                {client.email && (
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4" /> <span dir="ltr">{client.email}</span>
+                  </div>
+                )}
+              </div>
+            </Card>
+          ))
         )}
       </div>
 
-      {/* Add Modal */}
-      <Modal
-        open={showAdd}
-        onClose={() => { setShowAdd(false); reset() }}
-        title="إضافة عميل جديد"
-        titleFr="Ajouter un client"
-        footer={
-          <>
-            <Button onClick={handleSubmit(onAdd)} isLoading={isSubmitting}>
-              إضافة — Ajouter
-            </Button>
-            <Button variant="secondary" onClick={() => { setShowAdd(false); reset() }}>
-              إلغاء — Annuler
-            </Button>
-          </>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input label="الاسم" labelFr="Nom" placeholder="مؤسسة الأفق" error={errors.name?.message} {...register('name')} />
-            <Input label="الاسم بالعربية" placeholder="مؤسسة الأفق" {...register('name_ar')} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input label="البريد الإلكتروني" labelFr="E-mail" type="email" placeholder="contact@example.ma" error={errors.email?.message} {...register('email')} />
-            <Input label="الهاتف" labelFr="Téléphone" placeholder="06XXXXXXXX" error={errors.phone?.message} {...register('phone')} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-            <Input label="ICE" placeholder="000000000000000" {...register('ice')} />
-            <Input label="المدينة" labelFr="Ville" placeholder="الدار البيضاء" {...register('city')} />
-            <Input label="العنوان" labelFr="Adresse" placeholder="شارع..." {...register('address')} />
-          </div>
-          <Textarea label="ملاحظات" labelFr="Notes" placeholder="..." {...register('notes')} />
-        </div>
-      </Modal>
-
-      {/* Delete Confirm Modal */}
-      <Modal
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        title="تأكيد الحذف"
-        titleFr="Confirmer la suppression"
-        footer={
-          <>
-            <Button variant="danger" onClick={() => deleteTarget && onDelete(deleteTarget)}>
-              حذف — Supprimer
-            </Button>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              إلغاء — Annuler
-            </Button>
-          </>
-        }
-      >
-        <p style={{ color: 'var(--muted)' }}>
-          هل أنت متأكد من حذف العميل{' '}
-          <strong style={{ color: 'var(--ink)' }}>
-            {truncate(deleteTarget?.name ?? '', 30)}
-          </strong>
-          ؟ لا يمكن التراجع عن هذا الإجراء.
-        </p>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '6px' }}>
-          Confirmez-vous la suppression de ce client ? Cette action est irréversible.
-        </p>
-      </Modal>
-    </AppShell>
+      <ClientForm />
+    </>
   )
 }

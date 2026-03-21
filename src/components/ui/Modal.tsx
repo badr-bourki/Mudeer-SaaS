@@ -1,67 +1,57 @@
-import React from 'react'
+import React, { useEffect } from 'react'
+import { X } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface ModalProps {
-  open: boolean
+  isOpen: boolean
   onClose: () => void
   title: string
-  titleFr?: string
   children: React.ReactNode
-  footer?: React.ReactNode
-  maxWidth?: string
+  className?: string
 }
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  titleFr,
-  children,
-  footer,
-  maxWidth = '560px',
-}: ModalProps) {
-  if (!open) return null
+export function Modal({ isOpen, onClose, title, children, className }: ModalProps) {
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = 'unset'
+    }
+    return () => {
+      document.body.style.overflow = 'unset'
+    }
+  }, [isOpen])
+
+  if (!isOpen) return null
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal>
-      <div
-        className="modal-box"
-        style={{ maxWidth }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 700 }}>{title}</h2>
-            {titleFr && (
-              <p
-                style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '2px' }}
-              >
-                {titleFr}
-              </p>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="btn btn-ghost btn-icon"
-            aria-label="إغلاق"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
+    <>
+      <div 
+        className="fixed inset-0 bg-ink/30 z-[60] transition-opacity backdrop-blur-sm animate-fade-in"
+        onClick={onClose}
+      />
+      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none">
+        <div 
+          className={cn(
+            "bg-surface rounded-[var(--radius-lg)] shadow-[var(--shadow-md)] w-full w-max-[500px] pointer-events-auto flex flex-col max-h-[90vh] animate-slide-in",
+            className
+          )}
+          style={{ maxWidth: 'min(100%, 550px)' }}
+        >
+          <div className="flex items-center justify-between p-5 border-b border-border">
+            <h2 className="text-xl font-bold text-ink">{title}</h2>
+            <button 
+              onClick={onClose} 
+              className="p-1.5 -mr-1.5 text-muted hover:text-ink hover:bg-bg rounded-md transition-colors"
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {children}
+          </div>
         </div>
-
-        <div className="modal-body">{children}</div>
-
-        {footer && <div className="modal-footer">{footer}</div>}
       </div>
-    </div>
+    </>
   )
 }

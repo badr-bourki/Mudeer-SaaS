@@ -1,229 +1,169 @@
+
 import { NavLink, useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  Users,
+  FileText,
+  TrendingDown,
+  Package,
+  BarChart3,
+  Settings,
+  LogOut,
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
-import { PLANS } from '@/types'
+import { useT } from '@/i18n'
+import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/Badge'
+import { ROUTES } from '@/router'
 
-const navItems = [
-  {
-    to: '/dashboard',
-    labelAr: 'لوحة التحكم',
-    labelFr: 'Tableau de bord',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <rect width="7" height="9" x="3" y="3" rx="1" />
-        <rect width="7" height="5" x="14" y="3" rx="1" />
-        <rect width="7" height="9" x="14" y="12" rx="1" />
-        <rect width="7" height="5" x="3" y="16" rx="1" />
-      </svg>
-    ),
-  },
-  {
-    to: '/clients',
-    labelAr: 'العملاء',
-    labelFr: 'Clients',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    to: '/invoices',
-    labelAr: 'الفواتير',
-    labelFr: 'Factures',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-        <line x1="16" y1="13" x2="8" y2="13" />
-        <line x1="16" y1="17" x2="8" y2="17" />
-        <polyline points="10 9 9 9 8 9" />
-      </svg>
-    ),
-  },
-  {
-    to: '/quotes',
-    labelAr: 'عروض الأسعار',
-    labelFr: 'Devis',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </svg>
-    ),
-  },
-  {
-    to: '/products',
-    labelAr: 'المنتجات والخدمات',
-    labelFr: 'Produits & Services',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-        <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
-      </svg>
-    ),
-  },
-  {
-    to: '/expenses',
-    labelAr: 'المصاريف',
-    labelFr: 'Dépenses',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <rect width="20" height="14" x="2" y="5" rx="2" />
-        <line x1="2" y1="10" x2="22" y2="10" />
-      </svg>
-    ),
-  },
-  {
-    to: '/settings',
-    labelAr: 'الإعدادات',
-    labelFr: 'Paramètres',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    ),
-  },
-]
+// Temporary plan limits lookup until PLANS constant is re-integrated in auth
+const planNames: Record<string, { ar: string; fr: string }> = {
+  trial: { ar: 'تجريبي', fr: 'Essai' },
+  starter: { ar: 'مبتدئ', fr: 'Starter' },
+  pro: { ar: 'احترافي', fr: 'Pro' },
+  business: { ar: 'أعمال', fr: 'Business' },
+}
 
 export function Sidebar() {
-  const { company } = useAuthStore()
-  const { signOut } = useAuthStore()
-  const { toggleSidebar } = useUIStore()
+  const { company, logout } = useAuthStore()
+  const { sidebarCollapsed, toggleSidebar } = useUIStore()
   const navigate = useNavigate()
+  const { t, i18n } = useT()
 
-  const plan = company?.plan ?? 'trial'
-  const planDetails = PLANS[plan]
+  const navItems = [
+    {
+      to: ROUTES.dashboard,
+      icon: LayoutDashboard,
+      labelAr: 'لوحة التحكم',
+      labelFr: 'Tableau de bord',
+    },
+    {
+      to: ROUTES.clients,
+      icon: Users,
+      labelAr: 'العملاء',
+      labelFr: 'Clients',
+    },
+    {
+      to: ROUTES.invoices,
+      icon: FileText,
+      labelAr: 'الفواتير',
+      labelFr: 'Factures',
+    },
+    {
+      to: ROUTES.expenses,
+      icon: TrendingDown,
+      labelAr: 'المصاريف',
+      labelFr: 'Dépenses',
+    },
+    {
+      to: ROUTES.products,
+      icon: Package,
+      labelAr: 'المنتجات',
+      labelFr: 'Produits',
+    },
+    {
+      to: ROUTES.reports,
+      icon: BarChart3,
+      labelAr: 'التقارير',
+      labelFr: 'Rapports',
+    },
+    {
+      to: ROUTES.settings,
+      icon: Settings,
+      labelAr: 'الإعدادات',
+      labelFr: 'Paramètres',
+    },
+  ]
 
   const handleSignOut = async () => {
-    await signOut()
+    await logout()
     navigate('/login')
   }
 
+  const closeMobile = () => {
+    if (window.innerWidth < 1024 && !sidebarCollapsed) toggleSidebar()
+  }
+
+  const planName = company?.plan
+    ? planNames[company.plan]?.[i18n.language as 'ar' | 'fr'] || company.plan
+    : ''
+
   return (
-    <aside className="sidebar">
-      {/* Logo */}
+    <>
       <div
-        style={{
-          padding: '20px 20px 16px',
-          borderBottom: '1px solid var(--border)',
-        }}
+        className={cn(
+          'fixed inset-0 bg-ink/20 z-40 lg:hidden transition-opacity',
+          !sidebarCollapsed ? 'opacity-100 visible' : 'opacity-0 invisible'
+        )}
+        onClick={() => { if (!sidebarCollapsed) toggleSidebar() }}
+      />
+      <aside
+        className={cn(
+          'fixed top-0 bottom-0 right-0 w-[240px] bg-surface border-l border-border z-50 flex flex-col transition-transform duration-300',
+          sidebarCollapsed && 'translate-x-full lg:translate-x-0'
+        )}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-              <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-            </svg>
-          </div>
-          <div>
-            <h1
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: '20px',
-                fontWeight: 800,
-                color: 'var(--ink)',
-                lineHeight: 1,
-              }}
-            >
-              مدير
+        <div className="p-6 border-b border-border">
+          <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="Mudeer" className="w-8 h-8 object-contain" />
+            <h1 className="text-3xl font-heading font-extrabold text-ink tracking-tight">
+              مدير<span className="text-accent">.</span>
             </h1>
-            <p style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
-              Mudeer
-            </p>
           </div>
         </div>
-        {company && (
-          <div
-            style={{
-              marginTop: '12px',
-              padding: '8px 10px',
-              background: 'var(--bg)',
-              borderRadius: '8px',
-            }}
-          >
-            <p
-              style={{
-                fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--ink)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {company.name}
-            </p>
-            <p style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '1px' }}>
-              {planDetails.nameAr} — {planDetails.nameFr}
-            </p>
-          </div>
-        )}
-      </div>
 
-      {/* Nav */}
-      <nav
-        style={{ flex: 1, padding: '12px 12px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}
-      >
-        {navItems.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) =>
-              `sidebar-nav-item${isActive ? ' active' : ''}`
-            }
-            onClick={() => {
-              if (window.innerWidth < 768) toggleSidebar()
-            }}
-          >
-            {item.icon}
-            <span>
-              <span>{item.labelAr}</span>
-              <span
-                style={{
-                  display: 'block',
-                  fontSize: '11px',
-                  color: 'inherit',
-                  opacity: 0.7,
-                  lineHeight: 1,
-                }}
+        <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={closeMobile}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors font-medium',
+                    isActive
+                      ? 'bg-accent-light text-accent font-bold'
+                      : 'text-muted hover:bg-bg hover:text-ink'
+                  )
+                }
               >
-                {item.labelFr}
-              </span>
-            </span>
-          </NavLink>
-        ))}
-      </nav>
+                <Icon className="w-5 h-5 flex-shrink-0" />
+                <div className="flex flex-col">
+                  <span className="text-[15px]">{item.labelAr}</span>
+                  <span className="text-[11px] opacity-70 leading-none mt-0.5">
+                    {item.labelFr}
+                  </span>
+                </div>
+              </NavLink>
+            )
+          })}
+        </nav>
 
-      {/* Footer */}
-      <div
-        style={{ padding: '12px', borderTop: '1px solid var(--border)' }}
-      >
-        <button
-          className="sidebar-nav-item"
-          style={{ width: '100%' }}
-          onClick={handleSignOut}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
-          </svg>
-          <span>
-            <span>تسجيل الخروج</span>
-            <span style={{ display: 'block', fontSize: '11px', opacity: 0.7, lineHeight: 1 }}>Se déconnecter</span>
-          </span>
-        </button>
-      </div>
-    </aside>
+        <div className="p-4 border-t border-border">
+          {company && (
+            <div className="mb-4 px-3">
+              <p className="text-sm font-semibold truncate" title={company.name}>
+                {company.name}
+              </p>
+              <Badge variant="blue" className="mt-2 text-[10px]">
+                {planName}
+              </Badge>
+            </div>
+          )}
+          <button
+            onClick={handleSignOut}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-muted hover:bg-danger/10 hover:text-danger transition-colors font-medium"
+          >
+            <LogOut className="w-5 h-5 flex-shrink-0" />
+            <div className="flex flex-col text-start">
+              <span className="text-[15px]">{t('nav.logout')}</span>
+            </div>
+          </button>
+        </div>
+      </aside>
+    </>
   )
 }

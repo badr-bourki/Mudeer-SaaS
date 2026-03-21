@@ -1,220 +1,189 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AppShell } from '@/components/layout/AppShell'
+import React from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, Search, FileText, Download, Edit2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { useAuthStore } from '@/stores/authStore'
+import { useT } from '@/i18n'
+import { formatCurrency, formatDate } from '@/lib/formatters'
+import { ROUTES } from '@/router'
+
+import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
-import { Badge, invoiceStatusBadge } from '@/components/ui/Badge'
-import { formatMAD } from '@/lib/utils'
-import type { Invoice } from '@/types'
+import { Input, Select } from '@/components/ui/Input'
+import { Table } from '@/components/ui/Table'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Badge } from '@/components/ui/Badge'
+import { KPICard } from '@/components/ui/KPICard'
+import { useInvoicesStore, useInvoices, useUpdateInvoiceStatus } from '@/store/invoicesStore'
+import type { Invoice, Client } from '@/types'
 
-const MOCK_INVOICES: (Invoice & { client_name: string; total: number })[] = [
-  {
-    id: '1',
-    company_id: 'c1',
-    client_id: 'cl1',
-    client_name: 'مؤسسة التقدم',
-    number: 'FAC-2025-0042',
-    status: 'paid',
-    issue_date: '2025-02-01',
-    due_date: '2025-02-28',
-    items: [],
-    total: 12500,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    company_id: 'c1',
-    client_id: 'cl2',
-    client_name: 'شركة الأفق',
-    number: 'FAC-2025-0041',
-    status: 'sent',
-    issue_date: '2025-02-05',
-    due_date: '2025-03-05',
-    items: [],
-    total: 8200,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    company_id: 'c1',
-    client_id: 'cl3',
-    client_name: 'مجموعة النجاح',
-    number: 'FAC-2025-0040',
-    status: 'overdue',
-    issue_date: '2025-01-15',
-    due_date: '2025-02-14',
-    items: [],
-    total: 31000,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: '4',
-    company_id: 'c1',
-    client_id: 'cl1',
-    client_name: 'مؤسسة التقدم',
-    number: 'FAC-2025-0039',
-    status: 'draft',
-    issue_date: '2025-02-18',
-    due_date: '2025-03-18',
-    items: [],
-    total: 6000,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-]
+export default function InvoicesPage() {
+  const { t, i18n } = useT()
+  const lang = i18n.language as 'ar' | 'fr'
+  const { company } = useAuthStore()
+  const navigate = useNavigate()
+  
+  const { searchQuery, setSearchQuery, statusFilter, setStatusFilter, dateFilter, setDateFilter } = useInvoicesStore()
+  
+  const { data: invoices = [], isLoading } = useInvoices(company?.id, searchQuery, statusFilter)
+  const updateStatus = useUpdateInvoiceStatus()
 
-const FILTER_TABS = [
-  { key: 'all', ar: 'الكل', fr: 'Tout' },
-  { key: 'draft', ar: 'مسودة', fr: 'Brouillon' },
-  { key: 'sent', ar: 'مرسلة', fr: 'Envoyées' },
-  { key: 'paid', ar: 'مدفوعة', fr: 'Payées' },
-  { key: 'overdue', ar: 'متأخرة', fr: 'En retard' },
-]
+  // Simplified KPI calculation (for demo purposes)
+  const currentMonthTotal = invoices
+    .filter(inv => inv.status !== 'cancelled' && inv.status !== 'draft')
+    .reduce((sum, inv) => sum + inv.total, 0)
 
-export function InvoicesPage() {
-  const [filter, setFilter] = useState('all')
-  const [search, setSearch] = useState('')
+  const overdueTotal = invoices
+    .filter(inv => inv.status === 'late')
+    .reduce((sum, inv) => sum + inv.total, 0)
 
-  const filtered = MOCK_INVOICES.filter(
-    (inv) =>
-      (filter === 'all' || inv.status === filter) &&
-      (inv.client_name.includes(search) || inv.number.includes(search)),
-  )
+  const handleStatusChange = async (id: string, e: React.MouseEvent, currentStatus: string) => {
+    e.stopPropagation()
+    if (!company) return
+    const newStatus = currentStatus === 'draft' ? 'sent' : currentStatus === 'sent' ? 'paid' : 'draft'
+    await updateStatus.mutateAsync({ id, status: newStatus, companyId: company.id })
+  }
+
+  const columns = [
+    {
+      header: lang === 'ar' ? 'رقم' : 'Numéro',
+      className: 'font-mono text-ink font-bold',
+      accessor: (row: Invoice & { client: Client }) => row.number
+    },
+    {
+      header: lang === 'ar' ? 'العميل' : 'Client',
+      accessor: (row: Invoice & { client: Client }) => (
+        <div>
+          <p className="font-bold text-ink">{row.client?.name || '-'}</p>
+        </div>
+      )
+    },
+    {
+      header: lang === 'ar' ? 'التاريخ' : 'Date',
+      className: 'text-muted text-sm',
+      accessor: (row: Invoice & { client: Client }) => formatDate(row.date, lang)
+    },
+    {
+      header: lang === 'ar' ? 'المبلغ (TTC)' : 'Montant (TTC)',
+      className: 'text-left ltr font-mono font-bold',
+      accessor: (row: Invoice & { client: Client }) => formatCurrency(row.total)
+    },
+    {
+      header: lang === 'ar' ? 'الحالة' : 'Statut',
+      className: 'text-center',
+      accessor: (row: Invoice & { client: Client }) => (
+        <Badge status={row.status} />
+      )
+    },
+    {
+      header: lang === 'ar' ? 'الإجراءات' : 'Actions',
+      className: 'w-[140px] text-center',
+      accessor: (row: Invoice & { client: Client }) => (
+        <div className="flex items-center justify-center gap-2">
+          {row.status !== 'paid' && row.status !== 'cancelled' && (
+            <button 
+              onClick={(e) => handleStatusChange(row.id, e, row.status)}
+              className="p-1.5 text-muted hover:text-success bg-bg hover:bg-success/10 rounded transition-colors"
+              title={lang === 'ar' ? 'تحديث الحالة' : 'Mettre à jour'}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+            </button>
+          )}
+          <button 
+            onClick={(e) => { e.stopPropagation(); navigate(ROUTES.invoiceEdit(row.id)) }}
+            className="p-1.5 text-muted hover:text-accent bg-bg hover:bg-accent-light rounded transition-colors"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={(e) => { e.stopPropagation(); /* PDF download hook later */ }}
+            className="p-1.5 text-muted hover:text-ink bg-bg hover:bg-border rounded transition-colors"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        </div>
+      )
+    }
+  ]
 
   return (
-    <AppShell
-      pageTitle="الفواتير"
-      pageTitleFr="Factures"
-      actions={
-        <Link to="/invoices/new">
-          <Button size="sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            فاتورة جديدة
+    <>
+      <PageHeader 
+        title={t('nav.invoices')} 
+        action={
+          <Button onClick={() => navigate(ROUTES.invoiceNew)} className="gap-2">
+            <Plus className="w-5 h-5" />
+            {t('invoices.newBtn', { defaultValue: 'فاتورة جديدة' })}
           </Button>
-        </Link>
-      }
-    >
-      {/* Filter tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '4px',
-          marginBottom: '20px',
-          background: 'var(--border)',
-          padding: '3px',
-          borderRadius: '10px',
-          width: 'fit-content',
-        }}
-      >
-        {FILTER_TABS.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setFilter(tab.key)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '8px',
-              border: 'none',
-              background: filter === tab.key ? 'var(--surface)' : 'transparent',
-              color: filter === tab.key ? 'var(--ink)' : 'var(--muted)',
-              fontFamily: 'inherit',
-              fontSize: '13px',
-              fontWeight: filter === tab.key ? 600 : 400,
-              cursor: 'pointer',
-              transition: 'all 150ms ease',
-              boxShadow: filter === tab.key ? 'var(--shadow-sm)' : 'none',
-            }}
-          >
-            {tab.ar} <span style={{ opacity: 0.6, fontSize: '11px' }}>{tab.fr}</span>
-          </button>
-        ))}
-      </div>
+        }
+      />
 
-      {/* Search */}
-      <div style={{ marginBottom: '16px' }}>
-        <input
-          className="form-input"
-          placeholder="بحث برقم الفاتورة أو العميل..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ maxWidth: '340px' }}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <KPICard 
+          label={lang === 'ar' ? 'إجمالي فواتير الشهر' : 'Total du mois'}
+          value={formatCurrency(currentMonthTotal)} 
+          isLoading={isLoading}
+        />
+        <KPICard 
+          label={lang === 'ar' ? 'متأخرات غير مدفوعة' : 'Impayés en retard'}
+          value={formatCurrency(overdueTotal)} 
+          delta={{ value: 0, trend: overdueTotal > 0 ? 'down' : 'neutral' }}
+          isLoading={isLoading}
         />
       </div>
 
-      {/* Table */}
-      <div className="surface" style={{ overflow: 'hidden' }}>
-        {filtered.length === 0 ? (
-          <div className="empty-state">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
-            </svg>
-            <p style={{ fontSize: '16px', fontWeight: 600 }}>لا توجد فواتير</p>
-            <p style={{ fontSize: '14px' }}>Aucune facture trouvée</p>
-          </div>
-        ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>رقم الفاتورة / N°</th>
-                <th>العميل / Client</th>
-                <th>تاريخ الإصدار / Date</th>
-                <th>الاستحقاق / Échéance</th>
-                <th>المبلغ / Montant</th>
-                <th>الحالة / Statut</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((inv) => {
-                const badge = invoiceStatusBadge(inv.status)
-                return (
-                  <tr key={inv.id}>
-                    <td>
-                      <span
-                        className="mono"
-                        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--accent)' }}
-                      >
-                        {inv.number}
-                      </span>
-                    </td>
-                    <td style={{ fontWeight: 500 }}>{inv.client_name}</td>
-                    <td className="mono" style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                      {inv.issue_date}
-                    </td>
-                    <td className="mono" style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                      {inv.due_date}
-                    </td>
-                    <td>
-                      <span className="mono" style={{ fontWeight: 600 }}>
-                        {formatMAD(inv.total)}
-                      </span>
-                    </td>
-                    <td>
-                      <Badge variant={badge.variant}>
-                        {badge.label} / {badge.labelFr}
-                      </Badge>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                        <Link to={`/invoices/${inv.id}`}>
-                          <Button variant="ghost" size="icon" title="عرض">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                              <path d="M2 12S5 5 12 5s10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>
-                            </svg>
-                          </Button>
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
+      <div className="flex flex-col md:flex-row gap-4 mb-6">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+          <Input 
+            placeholder={t('misc.search')} 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pr-10"
+          />
+        </div>
+        <div className="w-full md:w-48">
+          <Select 
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">{lang === 'ar' ? 'جميع الحالات' : 'Tous les statuts'}</option>
+            <option value="draft">{lang === 'ar' ? 'مسودة' : 'Brouillon'}</option>
+            <option value="sent">{lang === 'ar' ? 'مرسلة' : 'Envoyée'}</option>
+            <option value="paid">{lang === 'ar' ? 'مدفوعة' : 'Payée'}</option>
+            <option value="late">{lang === 'ar' ? 'متأخرة' : 'En retard'}</option>
+          </Select>
+        </div>
+        <div className="w-full md:w-48">
+          <Select 
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+          >
+            <option value="all">{lang === 'ar' ? 'كل الأوقات' : 'Toutes les dates'}</option>
+            <option value="this_month">{lang === 'ar' ? 'هذا الشهر' : 'Ce mois'}</option>
+            <option value="last_month">{lang === 'ar' ? 'الشهر الماضي' : 'Mois dernier'}</option>
+          </Select>
+        </div>
       </div>
-    </AppShell>
+
+      <Table 
+        columns={columns} 
+        data={invoices} 
+        isLoading={isLoading}
+        onRowClick={(row) => navigate(ROUTES.invoiceDetail(row.id))}
+        emptyState={
+          <EmptyState 
+            iconNode={<FileText className="w-16 h-16 opacity-50 mx-auto mb-4" />}
+            title={lang === 'ar' ? 'لا توجد فواتير' : 'Aucune facture'}
+            description={lang === 'ar' ? 'ابدأ في إنشاء فاتورتك الأولى بكل سهولة' : 'Créez votre première facture facilement'}
+            action={
+              <Button onClick={() => navigate(ROUTES.invoiceNew)} variant="secondary" className="gap-2">
+                <Plus className="w-4 h-4" />
+                {t('invoices.newBtn', { defaultValue: 'فاتورة جديدة' })}
+              </Button>
+            }
+          />
+        }
+      />
+    </>
   )
 }

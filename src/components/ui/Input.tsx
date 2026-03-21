@@ -1,79 +1,99 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
+import type { BilingualError } from '@/types'
+import { getBilingualMessage } from '@/lib/errors'
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+type ErrorProp = string | BilingualError
+
+interface CommonProps {
   label?: string
   labelFr?: string
-  error?: string
+  error?: ErrorProp
   helpText?: string
+}
+
+function renderError(error: ErrorProp | undefined, lang: 'ar' | 'fr') {
+  if (!error) return null
+  const message = typeof error === 'string' ? error : getBilingualMessage(error, lang)
+  return <p className="form-error">{message}</p>
+}
+
+// ── Input ─────────────────────────────────────────────────────────
+
+interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement>,
+    CommonProps {
   leftIcon?: React.ReactNode
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   function Input(
-    { label, labelFr, error, helpText, leftIcon, className, id, ...props },
+    { label, labelFr, error, helpText, leftIcon, className, id, type, ...props },
     ref,
   ) {
+    const { i18n } = useT()
+    const lang = i18n.language as 'ar' | 'fr'
     const inputId = id ?? label?.toLowerCase().replace(/\s/g, '-')
+    const isNumber = type === 'number'
 
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 w-full">
         {label && (
           <label className="form-label" htmlFor={inputId}>
             {label}
             {labelFr && <span className="fr">/ {labelFr}</span>}
           </label>
         )}
-        <div style={{ position: 'relative' }}>
+        <div className="relative w-full">
           {leftIcon && (
-            <span
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--muted)',
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted flex items-center">
               {leftIcon}
             </span>
           )}
           <input
             id={inputId}
             ref={ref}
-            className={cn('form-input', error && 'error', className)}
-            style={leftIcon ? { paddingRight: '40px' } : undefined}
+            type={type}
+            className={cn(
+              'form-input',
+              error && 'error',
+              isNumber && 'text-left font-mono',
+              className,
+            )}
+            dir={isNumber ? 'ltr' : 'rtl'}
+            style={leftIcon ? { paddingLeft: '40px' } : undefined}
             {...props}
           />
         </div>
-        {error && <p className="form-error">{error}</p>}
+        {renderError(error, lang)}
         {helpText && !error && (
-          <p style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '2px' }}>
-            {helpText}
-          </p>
+          <p className="text-[13px] text-muted mt-0.5">{helpText}</p>
         )}
       </div>
     )
   },
 )
 
-interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  label?: string
-  labelFr?: string
-  error?: string
+// ── Select ────────────────────────────────────────────────────────
+
+interface SelectProps
+  extends React.SelectHTMLAttributes<HTMLSelectElement>,
+    CommonProps {
   children: React.ReactNode
 }
 
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   function Select(
-    { label, labelFr, error, className, id, children, ...props },
+    { label, labelFr, error, helpText, className, id, children, ...props },
     ref,
   ) {
+    const { i18n } = useT()
+    const lang = i18n.language as 'ar' | 'fr'
     const selectId = id ?? label?.toLowerCase().replace(/\s/g, '-')
+
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 w-full">
         {label && (
           <label className="form-label" htmlFor={selectId}>
             {label}
@@ -88,24 +108,32 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         >
           {children}
         </select>
-        {error && <p className="form-error">{error}</p>}
+        {renderError(error, lang)}
+        {helpText && !error && (
+          <p className="text-[13px] text-muted mt-0.5">{helpText}</p>
+        )}
       </div>
     )
   },
 )
 
+// ── Textarea ──────────────────────────────────────────────────────
+
 interface TextareaProps
-  extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label?: string
-  labelFr?: string
-  error?: string
-}
+  extends React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+    CommonProps {}
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  function Textarea({ label, labelFr, error, className, id, ...props }, ref) {
+  function Textarea(
+    { label, labelFr, error, helpText, className, id, ...props },
+    ref,
+  ) {
+    const { i18n } = useT()
+    const lang = i18n.language as 'ar' | 'fr'
     const textareaId = id ?? label?.toLowerCase().replace(/\s/g, '-')
+
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 w-full">
         {label && (
           <label className="form-label" htmlFor={textareaId}>
             {label}
@@ -115,11 +143,14 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         <textarea
           id={textareaId}
           ref={ref}
-          className={cn('form-input', error && 'error', className)}
+          className={cn('form-input min-h-[80px]', error && 'error', className)}
           rows={3}
           {...props}
         />
-        {error && <p className="form-error">{error}</p>}
+        {renderError(error, lang)}
+        {helpText && !error && (
+          <p className="text-[13px] text-muted mt-0.5">{helpText}</p>
+        )}
       </div>
     )
   },

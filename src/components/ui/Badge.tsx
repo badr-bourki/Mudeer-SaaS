@@ -1,60 +1,75 @@
+import React from 'react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n'
 
 export type BadgeVariant = 'blue' | 'green' | 'yellow' | 'red' | 'gray'
 
+export type BadgeStatus =
+  | 'paid'
+  | 'pending'
+  | 'draft'
+  | 'late'
+  | 'cancelled'
+  | 'active'
+  | 'inactive'
+  | 'prospect'
+  | 'trial'
+  | 'past_due'
+  | string
+
 interface BadgeProps {
-  children: React.ReactNode
-  variant?: BadgeVariant
+  status?: BadgeStatus
+  variant?: BadgeVariant | string
+  children?: React.ReactNode // Optional custom content
   className?: string
 }
 
-export function Badge({
-  children,
-  variant = 'gray',
-  className,
-}: BadgeProps) {
+export function Badge({ status, variant: explicitVariant, children, className }: BadgeProps) {
+  const { t } = useT()
+
+  // Map status to variant
+  let variant: string = explicitVariant || 'gray'
+  let defaultLabel = ''
+
+  if (status) {
+    // We expect t() to have keys like:
+    // t('status.paid'), t('status.draft'), etc.
+    defaultLabel = t(`status.${status}`)
+
+    switch (status) {
+      case 'paid':
+      case 'active':
+        variant = 'green'
+        break
+      case 'pending':
+        variant = 'yellow'
+        defaultLabel = t('status.pending', { defaultValue: 'معلق' }) // fallback if not in dict
+        break
+      case 'sent': // pending is often 'sent' in invoice terms
+        variant = 'blue'
+        defaultLabel = t('status.sent')
+        break
+      case 'late':
+      case 'past_due':
+        variant = 'red'
+        break
+      case 'draft':
+      case 'cancelled':
+      case 'inactive':
+        variant = 'gray'
+        break
+      case 'prospect':
+        variant = 'blue'
+        break
+      case 'trial':
+        variant = 'yellow'
+        break
+    }
+  }
+
   return (
     <span className={cn('badge', `badge-${variant}`, className)}>
-      {children}
+      {children || defaultLabel || status}
     </span>
   )
-}
-
-// Invoice status → badge variant mapping
-export function invoiceStatusBadge(status: string): {
-  label: string
-  labelFr: string
-  variant: BadgeVariant
-} {
-  switch (status) {
-    case 'paid':
-      return { label: 'مدفوعة', labelFr: 'Payée', variant: 'green' }
-    case 'sent':
-      return { label: 'مرسلة', labelFr: 'Envoyée', variant: 'blue' }
-    case 'overdue':
-      return { label: 'متأخرة', labelFr: 'En retard', variant: 'red' }
-    case 'cancelled':
-      return { label: 'ملغاة', labelFr: 'Annulée', variant: 'gray' }
-    default:
-      return { label: 'مسودة', labelFr: 'Brouillon', variant: 'yellow' }
-  }
-}
-
-export function quoteStatusBadge(status: string): {
-  label: string
-  labelFr: string
-  variant: BadgeVariant
-} {
-  switch (status) {
-    case 'accepted':
-      return { label: 'مقبول', labelFr: 'Accepté', variant: 'green' }
-    case 'sent':
-      return { label: 'مرسل', labelFr: 'Envoyé', variant: 'blue' }
-    case 'rejected':
-      return { label: 'مرفوض', labelFr: 'Refusé', variant: 'red' }
-    case 'expired':
-      return { label: 'منتهي', labelFr: 'Expiré', variant: 'gray' }
-    default:
-      return { label: 'مسودة', labelFr: 'Brouillon', variant: 'yellow' }
-  }
 }
